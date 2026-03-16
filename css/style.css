@@ -46,7 +46,7 @@ summary {
 }
 
 .footer {
-    position: absolute;
-    top: 97%;
+    position: fixed;
+    bottom: 20px;
     left: 10px;
 }
