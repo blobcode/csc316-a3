@@ -110,12 +110,19 @@ d3.csv("data/gutenberg_metadata.csv").then(data => {
         draw();
     });
 
+    let pendingRender = false;
+
     const zoomBehavior = d3.zoom()
         .scaleExtent([0.5, 40])
         .on("zoom", (event) => {
             transform = event.transform;
-            tooltip.style("opacity", 0);
-            draw();
+            if (!pendingRender) {
+                pendingRender = true;
+                requestAnimationFrame(() => {
+                    draw();
+                    pendingRender = false;
+                });
+            }
         });
 
     d3.select(canvas).call(zoomBehavior);
