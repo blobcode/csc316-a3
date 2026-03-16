@@ -6,6 +6,11 @@ summary {
     cursor: pointer;
 }
 
+input {
+    margin-top: 2px;
+    margin-bottom: 1px;
+}
+
 .book-node {
     stroke: #1a1a1a;
     stroke-width: 0.5px;
