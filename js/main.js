@@ -107,15 +107,28 @@ d3.csv("data/gutenberg_metadata.csv").then(data => {
         key, ...value
     }));
 
+    const TEXT_ZOOM_THRESHOLD = 30;
+
     function draw(highlightItem = null) {
+        const topX = -transform.x / transform.k;
+        const topY = -transform.y / transform.k;
+        const visibleWidth = width / transform.k;
+        const visibleHeight = height / transform.k;
+
         ctx.save();
         ctx.clearRect(0, 0, width, height);
-
         ctx.translate(transform.x, transform.y);
         ctx.scale(transform.k, transform.k);
 
+        const visibleData = data.filter(d =>
+            d.x >= topX - cellSize &&
+            d.x <= topX + visibleWidth + cellSize &&
+            d.y >= topY - cellSize &&
+            d.y <= topY + visibleHeight + cellSize
+        );
+
         ctx.globalAlpha = 0.1;
-        data.forEach(d => {
+        visibleData.forEach(d => {
             if (!d.visible) {
                 ctx.fillStyle = d.color;
                 ctx.fillRect(d.x - cellSize / 2, d.y - cellSize / 2, cellSize, cellSize);
@@ -123,16 +136,68 @@ d3.csv("data/gutenberg_metadata.csv").then(data => {
         });
 
         ctx.globalAlpha = 1.0;
-        data.forEach(d => {
+        visibleData.forEach(d => {
             if (d.visible) {
+                const x = d.x - cellSize / 2;
+                const y = d.y - cellSize / 2;
+
                 ctx.fillStyle = d.color;
-                ctx.fillRect(d.x - cellSize / 2, d.y - cellSize / 2, cellSize, cellSize);
+                ctx.fillRect(x, y, cellSize, cellSize);
+
+                if (transform.k > 5) {
+                    ctx.fillStyle = "rgba(0,0,0,0.2)";
+                    ctx.fillRect(x, y, cellSize * 0.15, cellSize);
+
+                    ctx.strokeStyle = "rgba(0,0,0,0.1)";
+                    ctx.lineWidth = 0.5 / transform.k;
+                    ctx.strokeRect(x, y, cellSize, cellSize);
+                }
+                
+                // book titles
+                if (transform.k > TEXT_ZOOM_THRESHOLD && d.Title) {
+                    ctx.save();
+                    ctx.translate(d.x+cellSize/12, d.y+cellSize/8);
+
+                    const fontSize = cellSize * 0.1; 
+                    ctx.font = `${fontSize}px serif`;
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+
+                    const words = d.Title.split(' ');
+                    const lines = [];
+                    let currentLine = words[0];
+
+                    for (let i = 1; i < Math.min(words.length,8); i++) {
+                        if (currentLine.length + words[i].length < 16) {
+                            currentLine += " " + words[i];
+                        } else {
+                            lines.push(currentLine);
+                            currentLine = words[i];
+                        }
+                    }
+                    lines.push(currentLine);
+
+                    const lineHeight = fontSize * 0.8;
+                    const totalHeight = lines.length * lineHeight;
+
+                    lines.forEach((line, index) => {
+                        const yOffset = (index * lineHeight) - (totalHeight / 2) + (lineHeight / 2);
+
+                        let displayLine = line.length > 16 ? line.substring(0, 15) + "..." : line;
+
+                        ctx.fillText(displayLine, 0, yOffset);
+                    });
+
+                    ctx.restore();
+                }
             }
         });
-
+        
+        // category labels
         categories.forEach(cat => {
-            if (transform.k > 0.8 && transform.k < 14) {
-                const fontSize = Math.max(8 / transform.k,2);
+            if (transform.k > 0.8 && transform.k < TEXT_ZOOM_THRESHOLD) {
+                const fontSize = Math.max(10 / transform.k, 4);
                 ctx.font = `bold ${fontSize}px sans-serif`;
                 ctx.textAlign = "center";
                 ctx.textBaseline = "middle";
@@ -156,8 +221,13 @@ d3.csv("data/gutenberg_metadata.csv").then(data => {
 
         if (highlightItem) {
             ctx.strokeStyle = "white";
-            ctx.lineWidth = 2 / transform.k;
-            ctx.strokeRect(highlightItem.x - cellSize / 2, highlightItem.y - cellSize / 2, cellSize, cellSize);
+            ctx.lineWidth = 3 / transform.k;
+            ctx.strokeRect(
+                highlightItem.x - cellSize / 2,
+                highlightItem.y - cellSize / 2,
+                cellSize,
+                cellSize
+            );
         }
 
         ctx.restore();
@@ -191,7 +261,7 @@ d3.csv("data/gutenberg_metadata.csv").then(data => {
     let pendingRender = false;
 
     const zoomBehavior = d3.zoom()
-        .scaleExtent([0.5, 40])
+        .scaleExtent([0.5, 200])
         .on("zoom", (event) => {
             transform = event.transform;
             if (!pendingRender) {
